@@ -420,7 +420,10 @@ def run_analysis(args: argparse.Namespace) -> int:
                     result3,
                 )
                 if error is None and crc_results is not None:
-                    all_crc_results[iteration_num] = crc_results
+                    all_crc_results[iteration_num] = [
+                        {"diameter_mm": diameter, **metrics}
+                        for diameter, metrics in crc_results.items()
+                    ]
                     all_spillover_results[iteration_num] = spillover_results
                     all_uniformity_results[iteration_num] = uniformity_results
                     logging.info(
@@ -473,7 +476,7 @@ def run_analysis(args: argparse.Namespace) -> int:
         )
         failed_count = len(failed_iterations)
 
-        if args.standard == "NU_2_2018" or "DEDICATED_IQ":
+        if args.standard in ("NU_2_2018", "DEDICATED_IQ"):
             iteration_metrics = {}
             for result in all_results:
                 iter_num = result["iteration"]
@@ -628,14 +631,14 @@ def run_analysis(args: argparse.Namespace) -> int:
                     uniformity_plot_path = None
 
                     if "crc_plot" in locals() and crc_plot:
-                        crc_plot_path = png_dir / "crc_convergence_nu4_iter.png"
+                        crc_plot_path = png_dir / "crc_convergence_nu4_iter.jpg"
                     if "spillover_plot" in locals() and spillover_plot:
                         spillover_plot_path = (
-                            png_dir / "spillover_convergence_nu4_iter.png"
+                            png_dir / "spillover_convergence_nu4_iter.jpg"
                         )
                     if "uniformity_plot" in locals() and uniformity_plot:
                         uniformity_plot_path = (
-                            png_dir / "uniformity_convergence_nu4_iter.png"
+                            png_dir / "uniformity_convergence_nu4_iter.jpg"
                         )
 
                     generate_reportlab_report_nu4_iter(
@@ -659,17 +662,17 @@ def run_analysis(args: argparse.Namespace) -> int:
                         logging.error(traceback.format_exc())
                     print(f"WARNING: Failed to save NU_4_2008 results: {e}")
             else:
-                plot_path = output_path.parent / "png" / "analysis_plot_iterations.png"
+                plot_path = output_path.parent / "png" / "analysis_plot_iterations.jpg"
                 rois_loc_path = output_path.parent / "png" / "rois_location.png"
-                pc_vs_bg_path = output_path.parent / "png" / "bg_vs_pc_plot.png"
+                pc_vs_bg_path = output_path.parent / "png" / "bg_vs_pc_plot.jpg"
                 boxplot_path = (
-                    output_path.parent / "png" / "lung_boxplot_iterations.png"
+                    output_path.parent / "png" / "lung_boxplot_iterations.jpg"
                 )
                 wcbr_conv_path = (
-                    output_path.parent / "png" / "weighted_cbr_convergence_analysis.png"
+                    output_path.parent / "png" / "weighted_cbr_convergence_analysis.jpg"
                 )
                 cbr_conv_path = (
-                    output_path.parent / "png" / "cbr_convergence_analysis.png"
+                    output_path.parent / "png" / "cbr_convergence_analysis.jpg"
                 )
 
                 save_results_to_txt(
