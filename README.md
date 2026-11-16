@@ -29,7 +29,19 @@
 
 # ChameleonIQ: Nema-aware Image Quality Tool for Python
 
-This project is a Python-based tool for the automated analysis of PET image quality based on the NEMA NU 2-2018 standard, specifically focusing on Section 7.4.1.
+This project is a Python-based tool for the automated analysis of PET image quality under NEMA NU 2-2018 and NU 4-2008, and on dedicated IQ phantoms.
+
+Full documentation: [chameleoniq.readthedocs.io](https://chameleoniq.readthedocs.io/en/latest/)
+
+## Quick start
+
+```bash
+pip install ChameleonIQ
+chameleoniq_roi_detector image.nii    # Check the ROIs, then press "Generate & Save YAML"
+chameleoniq_quant image.nii --config config.yaml --output results/analysis.txt
+```
+
+Results are written next to `--output`: `analysis.txt`, `analysis.pdf`, `csv/` and `png/`. To see which voxel size, activity ratio and other settings to check, read the [configuration guide](https://chameleoniq.readthedocs.io/en/latest/guides/configuration.html).
 
 Please use this cite when using the sofware:
 
@@ -53,7 +65,7 @@ Additional information:
 - [**What will change?**](https://github.com/EdAlita/ChameleonIQ/wiki/Changelog)
 
 ## License
-This project is licensed under the Apache Lincese 2.0 - see the [LICENSE.md](Lhttps://github.com/EdAlita/ChameleonIQ/blob/main/LICENSE.txt) file for details.
+This project is licensed under the Apache License 2.0 - see the [LICENSE.md](Lhttps://github.com/EdAlita/ChameleonIQ/blob/main/LICENSE.txt) file for details.
 
 ## Acknowledgements
 
