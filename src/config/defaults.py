@@ -295,7 +295,7 @@ _C.STYLE.COLORS = [
 ]
 _C.STYLE.PLT_STYLE = "seaborn-v0_8-talk"
 _C.STYLE.RCPARAMS = [
-    ("figure.dpi", 600),
+    ("figure.dpi", 100),
     ("font.size", 24),
     ("axes.titlesize", 24),
     ("axes.titleweight", "bold"),
