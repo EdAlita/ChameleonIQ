@@ -146,7 +146,7 @@ if __name__ == "__main__":
         "data/IQ.05022024.DOI.petfus.3420s.att_no.frame20.imgrec.nii"  # "data/EARL_TORSO_CTstudy.2400s.DOI.EQZ.att_yes.frame10.subs05.nii"
     )
 
-    print(f"Intentando cargar imagen NIfTI desde: {FILE_PATH_EXAMPLE}")
+    print(f"Attempting to load NIfTI image from: {FILE_PATH_EXAMPLE}")
 
     try:
         # Load the NIfTI image
@@ -154,42 +154,42 @@ if __name__ == "__main__":
             filepath=FILE_PATH_EXAMPLE, return_affine=True
         )
 
-        print("\nImagen cargada exitosamente.")
-        print(f"Dimensiones de la imagen: {image_array_3d.shape}")
-        print(f"Tipo de datos: {image_array_3d.dtype}")
+        print("\nImage loaded successfully.")
+        print(f"Image dimensions: {image_array_3d.shape}")
+        print(f"Data type: {image_array_3d.dtype}")
         print(
             f"Rango de valores: [{np.min(image_array_3d):.3f}, {np.max(image_array_3d):.3f}]"
         )
-        print(f"Valores Unicos: [{np.unique(image_array_3d)}]")
+        print(f"Unique values: [{np.unique(image_array_3d)}]")
 
         if affine is not None:
-            print(f"Matriz afín disponible: {affine.shape}")
+            print(f"Affine matrix available: {affine.shape}")
 
         spacing_xyz = (
             np.linalg.norm(affine[:3, :3], axis=0)
             if affine is not None
             else np.array([1.0, 1.0, 1.0])
         )
-        print(f"Espaciado de vóxeles (mm): {spacing_xyz}")
+        print(f"Voxel spacing (mm): {spacing_xyz}")
 
-        # --- Calcular y mostrar centros ---
+        # --- Compute and show centers ---
         # Note: NIfTI images typically have (x, y, z) ordering
         dim_z, dim_y, dim_x = image_array_3d.shape
         array_center_x = dim_x // 2
         array_center_y = dim_y // 2
         array_center_z = dim_z // 2
         print(
-            f"Centro del Array (z,y,x):"
+            f"Array center (z,y,x):"
             f"({array_center_z}, {array_center_y}, {array_center_x})"
         )
 
-        # 2. Centro del FANTOMA (real, usando centro de masa)
+        # 2. PHANTOM center (actual, using center of mass)
         ce_z, ce_y, ce_x = utils.find_phantom_center(image_array_3d)
         phantom_center_x = int(ce_x)
         phantom_center_y = int(ce_y)
         phantom_center_z = int(ce_z)
         print(
-            f"Centro del Fantoma (z,y,x):"
+            f"Phantom center (z,y,x):"
             f"({phantom_center_z}, {phantom_center_y}, {phantom_center_x})"
         )
 
@@ -201,9 +201,9 @@ if __name__ == "__main__":
 
         # print(lung_insert_centers[50])
 
-        # --- Generar un gráfico con las tres vistas ---
+        # --- Generate a plot with the three views ---
         fig, axes = plt.subplots(1, 3, figsize=(18, 6))
-        fig.suptitle("Centro del Fantoma (marcado en rojo)")
+        fig.suptitle("Phantom center (marked in red)")
 
         uniformity_radius_mm = 22.5 / 2.0
         uniformity_height_mm = 10.0
@@ -343,7 +343,7 @@ if __name__ == "__main__":
         #         lw=1.5,
         #     )
         # )
-        # --- Definir ROIs principales ---
+        # --- Define main ROIs ---
         rois: List[Dict[str, Any]] = [
             {
                 "center": (67, 87),
@@ -535,33 +535,33 @@ if __name__ == "__main__":
         # centro_37 = (211, 171)
         # plt.imshow(hot_37, cmap="Reds", alpha=0.1)
 
-        # centro = (187, 184)
+        # center = (187, 184)
         # hot_28 = analysis.extract_circular_mask_2d(
-        #     (391, 391), centro, (28 / 2) / 2.0644
+        #     (391, 391), center, (28 / 2) / 2.0644
         # )
         # plt.imshow(hot_28, cmap="binary", alpha=0.1)
 
-        # centro = (187, 212)
+        # center = (187, 212)
         # hot_22 = analysis.extract_circular_mask_2d(
-        #     (391, 391), centro, (22 / 2) / 2.0644
+        #     (391, 391), center, (22 / 2) / 2.0644
         # )
         # plt.imshow(hot_22, cmap="binary", alpha=0.1)
 
-        # centro = (211, 226)
+        # center = (211, 226)
         # hot_17 = analysis.extract_circular_mask_2d(
-        #     (391, 391), centro, (17 / 2) / 2.0644
+        #     (391, 391), center, (17 / 2) / 2.0644
         # )
         # plt.imshow(hot_17, cmap="binary", alpha=0.1)
 
-        # centro = (235, 212)
+        # center = (235, 212)
         # hot_13 = analysis.extract_circular_mask_2d(
-        #     (391, 391), centro, (13 / 2) / 2.0644
+        #     (391, 391), center, (13 / 2) / 2.0644
         # )
         # plt.imshow(hot_13, cmap="binary", alpha=0.1)
 
-        # centro = (235, 184)
+        # center = (235, 184)
         # hot_10 = analysis.extract_circular_mask_2d(
-        #     (391, 391), centro, (10 / 2) / 2.0644
+        #     (391, 391), center, (10 / 2) / 2.0644
         # )
         # plt.imshow(hot_10, cmap="binary", alpha=0.1)
 
@@ -596,9 +596,9 @@ if __name__ == "__main__":
         output_filename = "rois_positions.png"
         plt.tight_layout()
         plt.savefig(output_filename)
-        print(f"\nGráfico guardado en: {output_filename}")
+        print(f"\nPlot saved to: {output_filename}")
 
-        # --- Mostrar la imagen base ---
+        # --- Show the base image ---
         fig, ax = plt.subplots(figsize=(10, 10))
         ax.imshow(
             image_array_3d[phantom_center_z + 22 + 20, :, :],
@@ -606,7 +606,7 @@ if __name__ == "__main__":
             origin="lower",
         )
 
-        # --- Definir ROIs principales ---
+        # --- Define main ROIs ---
         rois: List[Dict[str, Any]] = [  # type: ignore[no-redef]
             {
                 "center": (67, 87),
@@ -663,7 +663,7 @@ if __name__ == "__main__":
             ax.add_patch(circ)
             ax.plot(x_2, y_2, "+", color=roi["color"], markersize=12)
 
-        # # --- Dibujar background ROIs como círculos (no solo puntos) ---
+        # # --- Draw background ROIs as circles (not just points) ---
         # bg_offsets = [
         #     (-16, -28),
         #     (-33, -19),
@@ -716,7 +716,7 @@ if __name__ == "__main__":
         #     fontsize=12,
         #     framealpha=0.7,
         # )
-        ax.set_title("Ubicación de ROIs en el fantoma", fontsize=16)
+        ax.set_title("ROI locations in the phantom", fontsize=16)
         ax.set_xlabel("X (pixeles)")
         ax.set_ylabel("Y (pixeles)")
         ax.set_aspect("equal")
@@ -724,7 +724,7 @@ if __name__ == "__main__":
 
         output_filename = "rois_positions2.png"
         plt.savefig(output_filename)
-        print(f"\nGráfico guardado en: {output_filename}")
+        print(f"\nPlot saved to: {output_filename}")
 
     except Exception as e:
-        print(f"\nUn error inesperado ocurrió: {e}")
+        print(f"\nAn unexpected error occurred: {e}")
