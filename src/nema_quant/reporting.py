@@ -22,6 +22,7 @@ import yacs.config
 from matplotlib.lines import Line2D
 from matplotlib.patches import Circle, Patch
 from PIL import Image as pilimage
+from reportlab import rl_config
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
@@ -38,11 +39,14 @@ from reportlab.platypus import (
 )
 from reportlab.platypus.doctemplate import BaseDocTemplate, PageTemplate
 
-from .analysis import create_cylindrical_mask
+from .masks import create_cylindrical_mask
 from .utils import find_phantom_center_robust
 
 logging.getLogger("matplotlib").setLevel(logging.WARNING)
 logging.getLogger("PIL").setLevel(logging.WARNING)
+
+# Embed images as binary streams; ASCII85 encoding is slow and inflates the PDF
+rl_config.useA85 = 0
 
 warnings.simplefilter("ignore", pilimage.DecompressionBombWarning)
 pilimage.MAX_IMAGE_PIXELS = None
@@ -1251,7 +1255,7 @@ def generate_boxplot_with_mean_std(
     plt.tight_layout()
 
     output_path = output_dir / "boxplot_with_mean_std.png"
-    plt.savefig(str(output_path))
+    plt.savefig(str(output_path), dpi=300)
     plt.close()
 
 
