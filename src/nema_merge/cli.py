@@ -7,7 +7,6 @@ import xml.etree.ElementTree as ET
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from venv import logger
 
 import matplotlib
 import numpy as np
@@ -35,6 +34,8 @@ if is_headless:
 os.environ["QT_LOGGING_RULES"] = "*.debug=false;qt.qpa.*=false"
 
 matplotlib.use("Agg")  # Set non-interactive backend before importing pyplot
+
+logger = logging.getLogger(__name__)
 
 
 def load_configuration(config_path: Optional[str]) -> yacs.config.CfgNode:
