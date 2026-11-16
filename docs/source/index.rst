@@ -16,8 +16,11 @@ ChameleonIQ Documentation
 Welcome to ChameleonIQ
 ~~~~~~~~~~~~~~~~~~~~~~
 
-**ChameleonIQ** is a comprehensive Python tool for automated NEMA NU 2-2018 Image Quality analysis of PET/CT systems.
-It provides phantom detection, segmentation, quality metrics computation, and professional reporting capabilities.
+**ChameleonIQ** is a Python tool that automates PET image quality analysis under NEMA NU 2-2018 and NU 4-2008,
+and on dedicated IQ phantoms. From a NIfTI image and a YAML configuration, it calculates the metrics of each standard
+with propagated uncertainty and writes text, CSV, figures and PDF reports.
+
+New here? Start with :doc:`getting_started`. To understand each number, read :doc:`guides/how_it_works`.
 
 .. toctree::
    :maxdepth: 2
@@ -30,10 +33,15 @@ It provides phantom detection, segmentation, quality metrics computation, and pr
    :maxdepth: 2
    :caption: Documentation
 
-   guides/how_it_works
+   guides/roi_detector
    guides/configuration
-   guides/troubleshooting
+   guides/cli_reference
+   guides/gui
+   guides/batch_processing
+   guides/outputs
+   guides/how_it_works
    guides/architecture
+   guides/troubleshooting
 
 .. toctree::
    :maxdepth: 1
@@ -57,13 +65,13 @@ It provides phantom detection, segmentation, quality metrics computation, and pr
 Key Features
 ~~~~~~~~~~~~
 
-- **NEMA NU 2-2018 and NU 4-2008 Compliance**: Automated image quality assessment following international standards
-- **Phantom Detection**: Intelligent automatic segmentation of NEMA phantoms
-- **Quality Metrics**: Percent Contrast, Background Variability, Recovery Coefficient, and Spillover Ratio
-- **Interactive Tools**: ROI editor with visualization utilities
-- **Report Generation**: Professional PDF/HTML reports with statistical summaries
-- **Batch Processing**: CLI for high-throughput analysis
-- **Flexible Configuration**: YAML-based configuration system
+- **Three protocols**: ``NU_2_2018``, ``NU_4_2008`` and ``DEDICATED_IQ``
+- **Metrics**: percent contrast, background variability, lung insert accuracy, recovery coefficient, spill-over ratio and uniformity, with propagated uncertainty
+- **ROI detector**: proposes the ROI positions, lets you correct them on screen and saves the YAML
+- **Graphical launcher**: runs the analyses from a form
+- **Reports**: text, CSV, PNG/JPG figures and PDF
+- **Iterations and comparisons**: convergence across iterations and figures across experiments
+- **Configuration**: one YAML file per phantom setup
 
 Installation
 ~~~~~~~~~~~~
