@@ -19,7 +19,6 @@ from scipy.ndimage import (
     gaussian_filter,
 )
 from scipy.ndimage import label as ndimage_label
-from scipy.ndimage import sum as ndimage_sum
 
 _logger = logging.getLogger(__name__)
 
@@ -71,7 +70,7 @@ def find_phantom_center(
     connected component in the binary mask above the threshold.
     """
     if image_data_3d.ndim != 3:
-        raise ValueError("La imagen de entrada debe ser un array 3D (z,y,x).")
+        raise ValueError("The input image must be a 3D array (z,y,x).")
     if _logger.isEnabledFor(logging.DEBUG):
         _logger.debug(f" Binary th: {threshold:06f}")
     binary_mask = image_data_3d > threshold
@@ -80,7 +79,7 @@ def find_phantom_center(
         _logger.debug(f" Number of objects found: {num_features}")
     if num_features == 0:
         raise RuntimeError(
-            "No se pudo encontrar ningún objeto en la imagen con el umbral actual."
+            "Could not find any object in the image with the current threshold."
         )
     # Calculate and log center of mass for each labeled region
     for i in range(1, num_features + 1):
@@ -130,9 +129,9 @@ def find_phantom_center_cv2_threshold(
         Center coordinates as (z, y, x) in voxels.
     """
     if image_data_3d.ndim != 3:
-        raise ValueError("La imagen de entrada debe ser un array 3D (z,y,x).")
+        raise ValueError("The input image must be a 3D array (z,y,x).")
     if not 0.0 < threshold_fraction <= 1.0:
-        raise ValueError("threshold_fraction debe estar en el rango (0, 1].")
+        raise ValueError("threshold_fraction must be in the range (0, 1].")
 
     max_value = float(np.max(image_data_3d))
     threshold_value = max_value * float(threshold_fraction)
@@ -147,11 +146,11 @@ def find_phantom_center_cv2_threshold(
     binary_mask = image_data_3d > threshold_value
     if not np.any(binary_mask):
         raise RuntimeError(
-            "No se pudo encontrar ningún objeto en la imagen con el umbral actual."
+            "Could not find any object in the image with the current threshold."
         )
 
     if method not in {"weighted_slices", "max_slice"}:
-        raise ValueError("method debe ser 'weighted_slices' o 'max_slice'.")
+        raise ValueError("method must be 'weighted_slices' or 'max_slice'.")
 
     best_center = None
     best_area = 0.0
@@ -185,11 +184,13 @@ def find_phantom_center_cv2_threshold(
 
     if method == "max_slice":
         if best_center is None:
-            raise RuntimeError("No se pudo calcular el centro con el umbral actual.")
+            raise RuntimeError(
+                "Could not calculate the center with the current threshold."
+            )
         return best_center
 
     if sum_area == 0.0:
-        raise RuntimeError("No se pudo calcular el centro con el umbral actual.")
+        raise RuntimeError("Could not calculate the center with the current threshold.")
 
     return (sum_z / sum_area, sum_y / sum_area, sum_x / sum_area)
 
@@ -202,7 +203,7 @@ def find_phantom_center_robust(
     edge_margin: int = 2,
 ) -> Tuple[float, float, float]:
     if image_data_3d.ndim != 3:
-        raise ValueError("La imagen de entrada debe ser un array 3D (z,y,x).")
+        raise ValueError("The input image must be a 3D array (z,y,x).")
 
     vol = np.nan_to_num(image_data_3d, nan=0.0, posinf=0.0, neginf=0.0)
     if smooth_sigma > 0:
@@ -210,32 +211,34 @@ def find_phantom_center_robust(
 
     # Ignore border slices/voxels (noisy end planes)
     s = slice(edge_margin, -edge_margin) if edge_margin > 0 else slice(None)
-    core = np.zeros(vol.shape, dtype=bool)
-    core[s, s, s] = True
 
     # Robust reference instead of the absolute max
-    ref = float(np.percentile(vol[core], ref_percentile))
-    mask = (vol > threshold_fraction * ref) & core
+    ref = float(np.percentile(vol[s, s, s], ref_percentile))
+    mask = np.zeros(vol.shape, dtype=bool)
+    mask[s, s, s] = vol[s, s, s] > threshold_fraction * ref
     mask = binary_opening(mask, iterations=1)
 
     labels, n = ndimage_label(mask)  # type: ignore[misc]
     if n == 0:
         raise RuntimeError(
-            "No se pudo encontrar ningún objeto en la imagen con el umbral actual."
+            "Could not find any object in the image with the current threshold."
         )
     # keep only the largest connected component (the phantom)
-    sizes = ndimage_sum(mask, labels, index=np.arange(1, n + 1))
+    sizes = np.bincount(labels.ravel(), minlength=n + 1)[1:]
     keep = int(np.argmax(sizes)) + 1
-    comp = labels == keep
 
     # Warn if the phantom is truncated by the volume border
-    bbox = find_objects(comp.astype(np.uint8))[0]
+    bbox = find_objects(labels, max_label=keep)[keep - 1]
     for ax, sl in enumerate(bbox):
         if sl.start <= edge_margin or sl.stop >= vol.shape[ax] - edge_margin:
             _logger.warning("Phantom may be truncated along axis %d", ax)
 
-    zc, yc, xc = center_of_mass(comp)
-    return float(zc), float(yc), float(xc)
+    # Centre of mass restricted to the component's bounding box
+    comp = labels[bbox] == keep
+    zc, yc, xc = (
+        float(np.mean(idx)) + sl.start for idx, sl in zip(np.nonzero(comp), bbox)
+    )
+    return zc, yc, xc
 
 
 def voxel_to_mm(
@@ -533,7 +536,7 @@ def calculate_weighted_cbr_fom(results):
     """
 
     """
-    Calcula el CBR y FOM ponderados para una lista de resultados tipo:
+    Computes the weighted CBR and FOM for a list of results such as:
     {
         "diameter_mm": float,
         "percentaje_constrast_QH": float,
@@ -542,22 +545,22 @@ def calculate_weighted_cbr_fom(results):
         "avg_bkg_counts_CB": float,
         "bkg_std_dev_SD": float,
     }
-    Devuelve un diccionario con CBR y FOM ponderados y listas individuales.
+    Returns a dictionary with the weighted CBR and FOM and the individual lists.
     """
     if not results:
         return {"weighted_CBR": None, "weighted_FOM": None}
 
-    # Extrae valores
+    # Extract values
     diameters = [r["diameter_mm"] for r in results]
     contrasts = [r["percentaje_constrast_QH"] for r in results]
     variabilities = [r["background_variability_N"] for r in results]
 
-    # Pesos: inverso del diámetro, normalizado
+    # Weights: inverse of the diameter, normalized
     weights = [1 / d for d in diameters]
     total_weight = sum(weights)
     weights = [w / total_weight for w in weights]
 
-    # Cálculo de CBR y FOM por diámetro
+    # CBR and FOM per diameter
     CBRs = [c / v if v != 0 else 0 for c, v in zip(contrasts, variabilities)]
     FOMs = [(c**2) / v if v != 0 else 0 for c, v in zip(contrasts, variabilities)]
 
