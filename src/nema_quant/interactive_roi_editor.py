@@ -298,7 +298,7 @@ class InteractiveROIEditor(QtWidgets.QMainWindow):
         button_layout = QtWidgets.QHBoxLayout()
         self.btn_redetect = QtWidgets.QPushButton("Re-detect")
         self.btn_redetect.clicked.connect(self._on_redetect)
-        self.btn_generate = QtWidgets.QPushButton("Generate & Save YAML")
+        self.btn_generate = QtWidgets.QPushButton("Generate && Save YAML")
         self.btn_generate.clicked.connect(self._on_generate_yaml)
         button_layout.addWidget(self.btn_redetect)
         button_layout.addWidget(self.btn_generate)
@@ -1142,7 +1142,7 @@ class InteractiveROIEditorNU4(QtWidgets.QMainWindow):
         button_layout = QtWidgets.QHBoxLayout()
         self.btn_recompute = QtWidgets.QPushButton("Recompute")
         self.btn_recompute.clicked.connect(self._on_recompute)
-        self.btn_generate = QtWidgets.QPushButton("Generate & Save YAML")
+        self.btn_generate = QtWidgets.QPushButton("Generate && Save YAML")
         self.btn_generate.clicked.connect(self._on_generate_yaml)
         button_layout.addWidget(self.btn_recompute)
         button_layout.addWidget(self.btn_generate)
@@ -2066,7 +2066,7 @@ class InteractiveROIEditorDedicatedIQ(QtWidgets.QMainWindow):
         button_layout = QtWidgets.QHBoxLayout()
         self.btn_redetect = QtWidgets.QPushButton("Re-detect")
         self.btn_redetect.clicked.connect(self._on_redetect)
-        self.btn_generate = QtWidgets.QPushButton("Generate & Save YAML")
+        self.btn_generate = QtWidgets.QPushButton("Generate && Save YAML")
         self.btn_generate.clicked.connect(self._on_generate_yaml)
         button_layout.addWidget(self.btn_redetect)
         button_layout.addWidget(self.btn_generate)
@@ -3034,9 +3034,7 @@ def main() -> None:
 
         if args.slice is None:
             try:
-                z_com, _, _ = find_phantom_center_robust(
-                    image_array_3d, threshold=np.min(image_array_3d) * 0.6
-                )
+                z_com, _, _ = find_phantom_center_robust(image_array_3d)
                 initial_slice = int(np.ceil(z_com))
                 logger.info(
                     f"Auto-detected phantom COM slice: {initial_slice} (z={z_com:.3f})"
@@ -3073,9 +3071,7 @@ def main() -> None:
     # Determine initial slice for NU 2-2018
     if args.slice is None:
         try:
-            z_com, _, _ = find_phantom_center_robust(
-                image_array_3d, threshold=np.max(image_array_3d) * 0.41
-            )
+            z_com, _, _ = find_phantom_center_robust(image_array_3d)
             initial_slice = int(np.ceil(z_com))
             logger.info(
                 f"Auto-detected phantom COM slice: {initial_slice} (z={z_com:.3f})"
