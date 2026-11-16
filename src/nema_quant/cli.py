@@ -15,10 +15,8 @@ import re
 import sys
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any, Optional, Tuple
-from venv import logger
+from typing import TYPE_CHECKING, Any, Optional, Tuple
 
-import matplotlib
 import numpy as np
 import numpy.typing as npt
 import yacs.config
@@ -27,33 +25,81 @@ from rich.logging import RichHandler
 
 from config.defaults import get_cfg_defaults
 
-from .analysis import calculate_nema_metrics, calculate_nema_metrics_nu4_2008
-from .io import load_nii_image
 from .phantom import NemaPhantom
-from .reporting import (
-    generate_boxplot_with_mean_std,
-    generate_coronal_sphere_plots,
-    generate_crc_plots_nu4,
-    generate_iq_plot,
-    generate_plots,
-    generate_reportlab_report,
-    generate_reportlab_report_nu4,
-    generate_rois_plots,
-    generate_rois_plots_coronal,
-    generate_spillover_barplot_nu4,
-    generate_torso_plot,
-    generate_transverse_sphere_plots,
-    save_results_to_txt,
-    save_results_to_txt_nu4,
-)
+from .plot_pool import PlotPool, default_jobs
 
-# Set environment variables for headless operation only when no display available
+if TYPE_CHECKING:
+    from .analysis import calculate_nema_metrics, calculate_nema_metrics_nu4_2008
+    from .io import load_nii_image
+    from .reporting import (
+        generate_boxplot_with_mean_std,
+        generate_coronal_sphere_plots,
+        generate_crc_plots_nu4,
+        generate_iq_plot,
+        generate_plots,
+        generate_reportlab_report,
+        generate_reportlab_report_nu4,
+        generate_rois_plots,
+        generate_rois_plots_coronal,
+        generate_spillover_barplot_nu4,
+        generate_torso_plot,
+        generate_transverse_sphere_plots,
+        save_results_to_txt,
+        save_results_to_txt_nu4,
+    )
+
 is_headless = not os.environ.get("DISPLAY") and sys.platform != "win32"
 if is_headless:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_LOGGING_RULES"] = "*.debug=false;qt.qpa.*=false"
 
-matplotlib.use("Agg")  # Set non-interactive backend before importing pyplot
+logger = logging.getLogger(__name__)
+
+_LAZY_IMPORTS = {
+    "calculate_nema_metrics": ".analysis",
+    "calculate_nema_metrics_nu4_2008": ".analysis",
+    "load_nii_image": ".io",
+    "generate_boxplot_with_mean_std": ".reporting",
+    "generate_coronal_sphere_plots": ".reporting",
+    "generate_crc_plots_nu4": ".reporting",
+    "generate_iq_plot": ".reporting",
+    "generate_plots": ".reporting",
+    "generate_reportlab_report": ".reporting",
+    "generate_reportlab_report_nu4": ".reporting",
+    "generate_rois_plots": ".reporting",
+    "generate_rois_plots_coronal": ".reporting",
+    "generate_spillover_barplot_nu4": ".reporting",
+    "generate_torso_plot": ".reporting",
+    "generate_transverse_sphere_plots": ".reporting",
+    "save_results_to_txt": ".reporting",
+    "save_results_to_txt_nu4": ".reporting",
+}
+
+
+def _lazy_import(name: str) -> Any:
+    import importlib
+
+    import matplotlib
+
+    matplotlib.use("Agg")  # Set non-interactive backend before importing pyplot
+    module = importlib.import_module(_LAZY_IMPORTS[name], __package__)
+    return getattr(module, name)
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_IMPORTS:
+        value = _lazy_import(name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _load_heavy_imports() -> None:
+    """Bind the lazily imported names as module globals (keeps test patches)."""
+    module_globals = globals()
+    for name in _LAZY_IMPORTS:
+        if name not in module_globals:
+            module_globals[name] = _lazy_import(name)
 
 
 class NumberHighlighter(Highlighter):
@@ -163,6 +209,16 @@ def create_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Remove outliers from the image data by clipping the maximum value to the second highest value",
         default=False,
+    )
+
+    parser.add_argument(
+        "--jobs",
+        "-j",
+        type=int,
+        default=None,
+        help="Number of worker processes used to render plots in parallel with the "
+        "analysis; 1 renders them sequentially in-process (default: "
+        "$CHAMELEONIQ_JOBS or min(4, CPU count))",
     )
 
     parser.add_argument(
@@ -291,6 +347,7 @@ def get_image_properties(
 
 def run_analysis(args: argparse.Namespace) -> int:
     """Run the NEMA analysis with the provided arguments."""
+    plot_pool: Optional[PlotPool] = None
     try:
         start_time = datetime.datetime.now()
 
@@ -329,6 +386,12 @@ def run_analysis(args: argparse.Namespace) -> int:
                 logging.error(traceback.format_exc())
             print(f"ERROR: Failed to load configuration: {e}")
             return 1
+
+        # Started first so worker start-up overlaps the imports and image load
+        jobs = getattr(args, "jobs", None) or default_jobs()
+        plot_pool = PlotPool(jobs, cfg)
+
+        _load_heavy_imports()
 
         _log_section("Load")
         _log_kv("Loading NIfTI image", input_path.name)
@@ -395,6 +458,57 @@ def run_analysis(args: argparse.Namespace) -> int:
             print(f"ERROR: Failed to initialize phantom: {e}")
             return 1
 
+        output_path = Path(args.output)
+        png_dir = output_path.parent / "png"
+        png_dir.mkdir(parents=True, exist_ok=True)
+        csv_dir = output_path.parent / "csv"
+        csv_dir.mkdir(parents=True, exist_ok=True)
+
+        # Plots that only need the image are rendered while the analysis runs
+        if args.standard == "NU_4_2008":
+            plot_pool.submit(
+                generate_iq_plot, image=image_data, output_dir=png_dir, cfg=cfg
+            )
+        else:
+            plot_pool.submit(
+                generate_rois_plots,
+                image=image_data,
+                output_dir=png_dir,
+                cfg=cfg,
+                protocol=args.standard,
+            )
+            plot_pool.submit(
+                generate_rois_plots_coronal,
+                image=image_data,
+                output_dir=png_dir,
+                cfg=cfg,
+                protocol=args.standard,
+            )
+            if args.standard == "NU_2_2018":
+                plot_pool.submit(
+                    generate_coronal_sphere_plots,
+                    image=image_data,
+                    output_dir=png_dir,
+                    cfg=cfg,
+                )
+                plot_pool.submit(
+                    generate_transverse_sphere_plots,
+                    image=image_data,
+                    output_dir=png_dir,
+                    cfg=cfg,
+                )
+            plot_pool.submit(
+                generate_torso_plot, image=image_data, output_dir=png_dir, cfg=cfg
+            )
+            if args.att_map:
+                plot_pool.submit(
+                    generate_torso_plot,
+                    image=att_map_data,
+                    output_dir=png_dir,
+                    cfg=cfg,
+                    is_att_map=True,
+                )
+
         # Perform NEMA analysis
         _log_section("Analysis")
         if args.standard != "NU_4_2008":
@@ -432,17 +546,22 @@ def run_analysis(args: argparse.Namespace) -> int:
             print(f"ERROR: Failed to perform analysis: {e}")
             return 1
 
-        output_path = Path(args.output)
-        png_dir = output_path.parent / "png"
-        png_dir.mkdir(parents=True, exist_ok=True)
-        csv_dir = output_path.parent / "csv"
-        csv_dir.mkdir(parents=True, exist_ok=True)
-
         if args.standard == "NU_4_2008":
             try:
-                generate_crc_plots_nu4(crc_results=crc_results, output_dir=png_dir, cfg=cfg)  # type: ignore[arg-type]
-                generate_iq_plot(image=image_data, output_dir=png_dir, cfg=cfg)
-                generate_spillover_barplot_nu4(spillover_ratio=spillover_results, output_dir=png_dir, cfg=cfg)  # type: ignore[arg-type]
+                plot_pool.submit(
+                    generate_crc_plots_nu4,
+                    crc_results=crc_results,
+                    output_dir=png_dir,
+                    cfg=cfg,
+                )
+                plot_pool.submit(
+                    generate_spillover_barplot_nu4,
+                    spillover_ratio=spillover_results,
+                    output_dir=png_dir,
+                    cfg=cfg,
+                )
+                plot_pool.wait()
+                plot_pool.close()
                 logging.debug("Plots saved successfully")
             except Exception as e:
                 logging.error(f"Failed to generate plots: {e}")
@@ -454,39 +573,22 @@ def run_analysis(args: argparse.Namespace) -> int:
                 return 1
         else:
             try:
-                generate_plots(
-                    results=results, output_dir=png_dir, cfg=cfg, protocol=args.standard
-                )
-
-                generate_rois_plots(
-                    image=image_data,
+                plot_pool.submit(
+                    generate_plots,
+                    results=results,
                     output_dir=png_dir,
                     cfg=cfg,
                     protocol=args.standard,
                 )
-
-                generate_rois_plots_coronal(
-                    image=image_data,
-                    output_dir=png_dir,
-                    cfg=cfg,
-                    protocol=args.standard,
-                )
-
                 if args.standard == "NU_2_2018":
-                    generate_boxplot_with_mean_std(
-                        data_dict=lung_results, output_dir=png_dir, cfg=cfg
+                    plot_pool.submit(
+                        generate_boxplot_with_mean_std,
+                        data_dict=lung_results,
+                        output_dir=png_dir,
+                        cfg=cfg,
                     )
-                    generate_coronal_sphere_plots(
-                        image=image_data, output_dir=png_dir, cfg=cfg
-                    )
-                    generate_transverse_sphere_plots(
-                        image=image_data, output_dir=png_dir, cfg=cfg
-                    )
-                generate_torso_plot(image=image_data, output_dir=png_dir, cfg=cfg)
-                if args.att_map:
-                    generate_torso_plot(
-                        image=att_map_data, output_dir=png_dir, cfg=cfg, is_att_map=True
-                    )
+                plot_pool.wait()
+                plot_pool.close()
                 logging.debug("Plots saved successfully")
             except Exception as e:
                 logging.error(f"Failed to generate plots: {e}")
@@ -500,7 +602,7 @@ def run_analysis(args: argparse.Namespace) -> int:
             try:
                 output_path = Path(args.output)
                 output_path.parent.mkdir(parents=True, exist_ok=True)
-                plot_path = output_path.parent / "png" / "pc_plot.png"
+                plot_path = output_path.parent / "png" / "rc_plot.png"
                 iq_rois_path = output_path.parent / "png" / "iq_rois.png"
                 spillover_path = output_path.parent / "png" / "spillover_ratio.png"
 
@@ -666,6 +768,9 @@ def run_analysis(args: argparse.Namespace) -> int:
         logging.error("Unexpected error:")
         logging.exception(e)
         return 1
+    finally:
+        if plot_pool is not None:
+            plot_pool.close()
 
 
 def main(cli_args: Optional[list[str]] = None) -> int:
