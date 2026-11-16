@@ -8,7 +8,7 @@ import pytest
 from yacs.config import CfgNode
 
 from src.config.defaults import get_cfg_defaults
-from src.nema_quant import analysis
+from src.nema_quant import analysis, masks
 
 
 @pytest.fixture
@@ -104,7 +104,7 @@ def test_image_data() -> npt.NDArray[Any]:
 
 def test_extract_circular_mask_2d():
     """Test that the creation of the 2D mask is correct."""
-    mask = analysis.extract_circular_mask_2d(
+    mask = masks.extract_circular_mask_2d(
         slice_dims=(10, 10), roi_center_vox=(5.0, 5.0), roi_radius_vox=2.0
     )
 
