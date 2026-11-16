@@ -59,7 +59,7 @@ FILE:
 
 STYLE:
   RCPARAMS:
-    - ["figure.dpi", 600]
+    - ["figure.dpi", 100]
     - ["figure.facecolor", "white"]
     - ["savefig.facecolor", "white"]
     - ["savefig.edgecolor", "none"]

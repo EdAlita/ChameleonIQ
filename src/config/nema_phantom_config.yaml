@@ -51,7 +51,7 @@ FILE:
 
 STYLE:
   RCPARAMS:
-    - ["figure.dpi", 600]
+    - ["figure.dpi", 100]
     - ["font.size", 24]
     - ["axes.titlesize", 24]
     - ["axes.titleweight", "bold"]
