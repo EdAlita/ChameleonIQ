@@ -87,7 +87,7 @@ COMMANDS: Dict[str, Dict[str, Any]] = {
             {"name": "--output", "type": "file", "required": True},
             {"name": "--config", "type": "file", "required": True},
             {
-                "name": "--log-level",
+                "name": "--log_level",
                 "type": "choice",
                 "choices": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
                 "default": "INFO",
