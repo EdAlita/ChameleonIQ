@@ -519,8 +519,7 @@ def get_values(A, B, measures, background=False, voxelspacing=None):
         else:
             values["AVD"] = np.nan
     if "HD" in measures or "HD95" in measures:
-        hd = directed_HD(A, B)
-        _, h95 = get_HD(A, B, voxelspacing=voxelspacing)
+        hd, h95 = get_HD(A, B, voxelspacing=voxelspacing)
         if "HD" in measures and not background:
             values["HD"] = hd
         else:
