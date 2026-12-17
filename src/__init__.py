@@ -30,4 +30,4 @@ See Also
 https://github.com/EdAlita/ChameleonIQ
 """
 
-__version__ = "2.2.1"
+__version__ = "3.1.0"
