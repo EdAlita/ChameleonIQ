@@ -1011,7 +1011,7 @@ class InteractiveROIEditorNU4(QtWidgets.QMainWindow):
         self.activity_phantom_activity = "10 MBq"
         self.activity_time = "16:20:00"
 
-        self.roi_defs = [
+        self.roi_defs: List[Dict[str, Any]] = [
             dict(roi, center_yx=list(roi["center_yx"]))
             for roi in getattr(cfg.PHANTHOM, "ROI_DEFINITIONS_MM", [])
         ]

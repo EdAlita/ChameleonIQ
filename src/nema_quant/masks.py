@@ -57,7 +57,8 @@ def extract_circular_mask_2d(
 
     squared_dist = (y_coords - center_y) ** 2 + (x_coords - center_x) ** 2
 
-    return squared_dist <= roi_radius_vox**2
+    mask: npt.NDArray[np.bool_] = squared_dist <= roi_radius_vox**2
+    return mask
 
 
 def create_cylindrical_mask(
