@@ -15,7 +15,10 @@ Code Map
    * - ``src/nema_quant/cli.py``
      - ``chameleoniq_quant``: arguments, logging and the order of the run (``run_analysis``).
    * - ``src/nema_quant/io.py``
-     - Reading NIfTI files (``load_nii_image``).
+     - Reading NIfTI files (``load_nii_image``) and saving masks and figures.
+   * - ``src/nema_quant/readers/``
+     - Reading every supported format (``load_image``), format detection and the reader
+       registry. ``cli_support.py`` adds ``--frame`` and ``--raw-*`` to the programs.
    * - ``src/nema_quant/phantom.py``
      - ROIs in voxels (``NemaPhantom``).
    * - ``src/nema_quant/masks.py``

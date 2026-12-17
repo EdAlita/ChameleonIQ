@@ -16,7 +16,8 @@ What You Need
 -------------
 
 - Python 3.11 or newer.
-- A reconstructed PET image in NIfTI format (``.nii`` or ``.nii.gz``).
+- A reconstructed PET image: NIfTI (``.nii``, ``.nii.gz``), DICOM (file or series folder),
+  Analyze (``.hdr``/``.img``), ECAT7 (``.v``) or RAW. See :doc:`guides/input_formats`.
 - The hot-to-background activity ratio of your phantom. It enters the contrast
   formula directly, so a wrong ratio gives a wrong contrast.
 - The standard you are applying: ``NU_2_2018``, ``NU_4_2008`` or ``DEDICATED_IQ``.
@@ -85,10 +86,12 @@ Step 3: Run the analysis
 
 .. code-block:: bash
 
-    chameleoniq_quant image.nii --config config.yaml --output results/analysis.txt
+    chameleoniq_quant image.nii --config config.yaml
 
-``--output`` decides where everything goes: the other files are written next to it,
-using the same base name. ``--standard`` defaults to ``NU_2_2018``. The terminal shows
+Without ``--output``, the results go to ``./image_results/image_results.txt``. To choose
+the place yourself, add ``--output results/analysis.txt``. The other files are written
+next to it, using the same base name. If you always use the same config, set
+``CHAMELEONIQ_CONFIG=config.yaml`` once and leave ``--config`` out. ``--standard`` defaults to ``NU_2_2018``. The terminal shows
 the results as they are calculated:
 
 .. code-block:: text

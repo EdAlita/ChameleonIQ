@@ -28,7 +28,7 @@ chameleoniq_quant
 
 .. code-block:: bash
 
-    chameleoniq_quant INPUT_IMAGE --config CONFIG.yaml --output RESULTS.txt [options]
+    chameleoniq_quant INPUT_IMAGE --config CONFIG.yaml [--output RESULTS.txt] [options]
 
 .. list-table::
    :header-rows: 1
@@ -39,21 +39,24 @@ chameleoniq_quant
      - Meaning
    * - ``input_image``
      - Required
-     - Image file. It must end in ``.nii`` or ``.gz``.
+     - Image file or DICOM series folder: NIfTI, DICOM, Analyze, ECAT7 or RAW. See
+       :doc:`input_formats`.
    * - ``--output``, ``-o``
-     - Required
+     - ``./<name>_results/<name>_results.txt``
      - Text report. The ``.pdf``, ``csv/`` and ``png/`` go in the same folder, which is created
-       if needed.
+       if needed. ``<name>`` is the input file name without its extension, or the folder
+       name for a DICOM series.
    * - ``--config``, ``-c``
-     - Required
-     - YAML configuration.
+     - ``$CHAMELEONIQ_CONFIG``
+     - YAML configuration. Required unless you set ``CHAMELEONIQ_CONFIG`` to your own
+       default. No built-in config is used in its place.
    * - ``--standard``
      - ``NU_2_2018``
      - ``NU_2_2018``, ``NU_4_2008`` or ``DEDICATED_IQ``.
    * - ``--spacing X Y Z``
      - From the image
      - Voxel size in mm for sphere radii and background slices. It does not change
-       ``ROIS.SPACING``.
+       ``ROIS.SPACING``. Required for RAW inputs.
    * - ``--save-visualizations``
      - Off
      - Saves one debug figure per sphere and one of the background ROIs.
@@ -62,7 +65,8 @@ chameleoniq_quant
      - Folder for those figures, relative to where you run the command.
    * - ``--att-map``
      - None
-     - Attenuation map. Adds ``png/torso_att_map.png``. Not used by ``NU_4_2008``.
+     - Attenuation map in any supported format. Adds ``png/torso_att_map.png``. Not used by
+       ``NU_4_2008``.
    * - ``--outliner``
      - Off
      - Replaces the voxels equal to the maximum with the second-highest value.
@@ -80,12 +84,31 @@ chameleoniq_quant
      - ``INFO``
      - ``DEBUG``, ``INFO``, ``WARNING``, ``ERROR`` or ``CRITICAL``. ``DEBUG`` also shows the
        position chosen for each sphere.
+   * - ``--frame``
+     - 0
+     - Frame of a dynamic (4D) input, counted from 0. Without it, frame 0 is used and a
+       warning is logged.
+   * - ``--raw-shape Z Y X``
+     - None
+     - Shape of a RAW input. Required for ``.raw``/``.bin``.
+   * - ``--raw-dtype``
+     - None
+     - Data type of a RAW input, e.g. ``float32`` or ``int16``. Required for ``.raw``/``.bin``.
+   * - ``--raw-byteorder``
+     - ``little``
+     - ``little`` or ``big``.
+   * - ``--raw-offset``
+     - 0
+     - Bytes to skip at the start of a RAW file.
    * - ``--show-config``
      -
      - Prints all options with their defaults and exits. Needs no other arguments.
    * - ``--version``
      -
      - Prints the version.
+
+``--frame`` and the ``--raw-*`` options apply to every image the run reads (input,
+``--att-map`` and ``--gt-image``).
 
 The exit code is 0 on success, 1 on error and 130 if you interrupt the run.
 
@@ -94,10 +117,13 @@ chameleoniq_quant_iter
 
 .. code-block:: bash
 
-    chameleoniq_quant_iter INPUT_FOLDER --config CONFIG.yaml --output RESULTS.txt [options]
+    chameleoniq_quant_iter INPUT_FOLDER --config CONFIG.yaml [--output RESULTS.txt] [options]
 
-The options ``--output``, ``--config``, ``--standard``, ``--spacing``,
-``--save-visualizations``, ``--visualizations-dir`` and ``--log_level`` work as above. It
+The options ``--output`` (default named after the folder), ``--config`` (or
+``$CHAMELEONIQ_CONFIG``), ``--standard``, ``--spacing``,
+``--save-visualizations``, ``--visualizations-dir``, ``--log_level``, ``--frame`` and the
+``--raw-*`` options work as above. The folder may mix formats and contain one DICOM series
+subfolder per iteration. It
 adds ``--verbose`` (``-v``), which prints the full error when an iteration fails. It does
 not have ``--att-map``, ``--outliner``, ``--jobs`` or ``--advanced-metrics``. See
 :doc:`batch_processing`.

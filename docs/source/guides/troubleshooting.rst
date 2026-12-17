@@ -52,8 +52,9 @@ yours with ``chameleoniq_quant --show-config``.
 ``chameleoniq_quant_iter`` finds no files
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-It reads only ``.nii`` files whose names match ``FILE.USER_PATTERN``. Decompress any ``.nii.gz``
-files or adapt the pattern. Remember that iterations 1 and 2 never appear in the reports.
+It reads only supported images (see :doc:`input_formats`) whose names match
+``FILE.USER_PATTERN``. RAW files need ``--raw-shape``. Check the pattern against your file
+or folder names. Remember that iterations 1 and 2 never appear in the reports.
 
 The PDF has no logo in the header
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

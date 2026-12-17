@@ -17,7 +17,7 @@ Welcome to ChameleonIQ
 ~~~~~~~~~~~~~~~~~~~~~~
 
 **ChameleonIQ** is a Python tool that automates PET image quality analysis under NEMA NU 2-2018 and NU 4-2008,
-and on dedicated IQ phantoms. From a NIfTI image and a YAML configuration, it calculates the metrics of each standard
+and on dedicated IQ phantoms. From a PET image (NIfTI, DICOM, Analyze, ECAT7 or RAW) and a YAML configuration, it calculates the metrics of each standard
 with propagated uncertainty and writes text, CSV, figures and PDF reports.
 
 New here? Start with :doc:`getting_started`. To understand each number, read :doc:`guides/how_it_works`.
@@ -35,6 +35,7 @@ New here? Start with :doc:`getting_started`. To understand each number, read :do
 
    guides/roi_detector
    guides/configuration
+   guides/input_formats
    guides/cli_reference
    guides/gui
    guides/batch_processing

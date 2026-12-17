@@ -23,7 +23,10 @@ Options
      - Meaning
    * - ``input_image``
      - Required
-     - NIfTI image.
+     - Image in any supported format, or a DICOM series folder. See :doc:`input_formats`.
+       Other files SimpleITK can read (for example ``.mhd``) also still open. ``--frame`` picks
+       the frame of a 4D image, and RAW files take ``--raw-shape``, ``--raw-dtype`` and
+       ``--raw-spacing X Y Z``.
    * - ``--standard``
      - ``NU_2_2018``
      - Also ``NU_4_2008`` or ``DEDICATED_IQ``. Selects the editor.

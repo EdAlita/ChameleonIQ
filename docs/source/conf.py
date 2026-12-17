@@ -12,7 +12,7 @@ sys.path.insert(0, str(project_root))
 project = "ChameleonIQ"
 copyright = "2026, Edwing Y. Ulin-Briseno"
 author = "Edwing Y. Ulin-Briseno"
-release = "3.0.2"
+release = "3.1.0"
 
 autodoc_mock_imports = getattr(globals(), "autodoc_mock_imports", []) + [
     "pyqtgraph",

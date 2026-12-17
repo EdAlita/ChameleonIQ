@@ -31,6 +31,8 @@ Start it from a terminal, because the progress and errors of the analysis appear
    * - 2
      - **Required Parameters**
      - The fields each program needs. **Browse** opens a file dialog, or you can type the path.
+       Image fields have **File** (filtered to the supported formats) and **Folder** (for a DICOM
+       series) buttons.
    * - 3
      - ``--standard``
      - Starts on ``NU_4_2008``, while the command line defaults to ``NU_2_2018``. Check it
@@ -59,11 +61,12 @@ The Three Commands
    * - **Single Quant**
      - ``chameleoniq_quant``
      - ``input_image``, ``--output``, ``--config``, ``--standard``, ``--save-visualizations``,
-       ``--advanced-metrics``, ``--gt-image``, ``--log_level``
+       ``--advanced-metrics``, ``--gt-image``, ``--log_level``, and the input format options
    * - **Quant Iterations**
      - ``nema_quant_iter`` (the legacy alias of ``chameleoniq_quant_iter``)
-     - ``input_path``, ``--output``, ``--config``, ``--standard``, ``--save-visualizations``,
-       ``--log_level``, ``--verbose`` (ticked by default)
+     - ``input_path`` (a folder), ``--output``, ``--config``, ``--standard``,
+       ``--save-visualizations``, ``--log_level``, ``--verbose`` (ticked by default), and the
+       input format options
    * - **Merge**
      - ``chameleoniq_merge``
      - ``xml_config``, ``--output``, ``--config``, ``--log_level``
@@ -85,12 +88,25 @@ runs exactly this command:
     chameleoniq_quant --output /results/analysis.txt --config /data/config.yaml \
         --standard NU_2_2018 --log_level INFO /data/image.nii
 
+Input Format Options
+--------------------
+
+**Single Quant** and **Quant Iterations** have an **Input Format Options** group for
+DICOM, ECAT and RAW inputs (see :doc:`input_formats`):
+
+- ``--frame``: frame of a 4D image.
+- ``--spacing``: three values, X Y Z, separated by spaces or commas. Required for RAW.
+- ``--raw-shape``: three values, Z Y X.
+- ``--raw-dtype`` and ``--raw-byteorder``: leave them empty unless the input is RAW.
+- ``--raw-offset``: bytes to skip.
+
+Empty fields aren't passed to the command.
+
 Limits
 ------
 
-- **Options not in the form:** ``--spacing``, ``--outliner``, ``--jobs``, ``--att-map`` and
+- **Options not in the form:** ``--outliner``, ``--jobs``, ``--att-map`` and
   ``--visualizations-dir``. Use the command line for these.
-- **Folders:** **Browse** selects files only. Type or paste the folder path for ``input_path`` in
-  **Quant Iterations** and for ``--output`` in **Merge**.
+- **Folders:** type or paste the folder path for ``--output`` in **Merge**.
 - **ROI detector:** it is not in the launcher. Create the YAML with
   ``chameleoniq_roi_detector`` first.

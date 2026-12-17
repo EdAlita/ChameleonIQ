@@ -12,7 +12,12 @@ Put the frames in one folder and point ``chameleoniq_quant_iter`` at it:
 
 How the files are selected:
 
-- Only files ending in ``.nii`` are considered; ``.nii.gz`` files are ignored.
+- Every supported format is considered: ``.nii``, ``.nii.gz``, ``.hdr``/``.img`` (counted
+  once), ``.v``, ``.dcm`` and DICOM files without extension. A **subfolder** holding a DICOM
+  series counts as one iteration, and the pattern is matched against the folder name.
+  RAW files (``.raw``, ``.bin``) are included only when ``--raw-shape`` is given. See
+  :doc:`input_formats`.
+- If two inputs give the same iteration number, a warning names both.
 - ``FILE.USER_PATTERN`` extracts the iteration number from the name. By default
   ``frame(\d+)`` reads 9 from ``scan.frame09.subs05.nii``.
 - Files without a match, such as an attenuation map in the same folder, are skipped.

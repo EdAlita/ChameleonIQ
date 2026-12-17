@@ -7,11 +7,11 @@
 To excecute `chameleoniq_quant`, provide the necesary paths and configurations settings through command line arguments:
 
 **Required**
-- `input_image`: Path to input NIfTI image file (.nii or .nii.gz)
-- `--output`: Path to output file for results
-- `--config`: Path to custom YAML configuration file
+- `input_image`: Path to the input image (NIfTI, DICOM file or series folder, Analyze, ECAT7 or RAW)
+- `--config`: Path to custom YAML configuration file. It describes your acquisition, so it is never guessed. You can set your own default once with the `CHAMELEONIQ_CONFIG` environment variable, and then `--config` can be left out.
 
 **Optional**
+- `--output`: Path to output file for results (default: `./<input name>_results/<input name>_results.txt`)
 - `--save-visualizations`: flag to activate save visualization mode
 - `--spacing`: Overide of configuration file for spacing
 - `--visualizations-dir`: Directory to save visualization image (default: visualizations)
@@ -19,7 +19,20 @@ To excecute `chameleoniq_quant`, provide the necesary paths and configurations s
 - `--gt-image`:  Path to ground truth NIfTI image file for advanced metrics
 - `--log_level`: Set the logging level (e.g., DEBUG, INFO, WARNING)
 
-Example of simple run:
+Quickstart (results go to `./nitftii_file_results/`):
+
+```bash
+chameleoniq_quant path/to/nitftii_file.nii --config path/to/config.yaml
+```
+
+Or set your config once, then pass only the image:
+
+```bash
+export CHAMELEONIQ_CONFIG=path/to/config.yaml
+chameleoniq_quant path/to/nitftii_file.nii
+```
+
+Example of simple run with an explicit output:
 
 ```bash
 chameleoniq_quant path/to/nitftii_file.nii \
@@ -46,17 +59,23 @@ To excecute `chameleoniq_iter`, provide the necesary paths and configurations se
 
 **Required**
 - `input_path`: Path for the input of the files iterations
-- `--output`: Path to output files for results
-- `--config`: Path to custom YAML configuyration file
+- `--config`: Path to custom YAML configuration file, or set your own default once with the `CHAMELEONIQ_CONFIG` environment variable (same as `chameleoniq_quant`)
 
 **Optional**
+- `--output`: Path to output files for results (default: `./<folder name>_results/<folder name>_results.txt`)
 - `--save-visualizations`: flag to activate save visualization mode
 - `--visualizations-dir`: Directory to save visualization image (default: visualizations)
 - `log_level`: Set logging level: 10=DEBUG, 20=INFO, 30=WARNING, 40=ERROR 50=CRITICAL (default: 20)
 - `spacing`:  Voxel spacing in mm (x, y, z)
 - `--verbose`: Enable verbose output
 
-Example of simple run:
+Quickstart (results go to `./iterations_results/`):
+
+```bash
+chameleoniq_quant_iter path/to/iterations/ --config path/to/config.yaml
+```
+
+Example of simple run with an explicit output:
 
 ```bash
  chameleoniq_iter path/to/directory/for/iterations/

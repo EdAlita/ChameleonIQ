@@ -45,6 +45,7 @@ The package is organized into the following submodules:
    nema_quant_interactive_roi_editor
    nema_quant_utils
    nema_quant_io
+   nema_quant_readers
 
 Quick Start
 -----------
@@ -104,7 +105,9 @@ Required Arguments
 '''''''''''''''''''
 
 **input_image** (positional)
-   Path to input NIfTI image file (``.nii`` or ``.nii.gz``)
+   Path to the input image: NIfTI (``.nii``, ``.nii.gz``), DICOM file or series folder,
+   Analyze (``.hdr``/``.img``), ECAT7 (``.v``) or RAW (``.raw``, ``.bin``). See
+   :doc:`../guides/input_formats`.
 
 **--output, -o**
    Path to output file for results (required)
@@ -147,7 +150,7 @@ Optional Arguments
    Default: ``False``
 
 **--gt-image**
-   Path to ground truth NIfTI image file for calculating advanced metrics.
+   Path to the ground truth image (any supported format) for calculating advanced metrics.
 
    Only used when ``--advanced-metrics`` is specified.
 
@@ -248,9 +251,14 @@ Supported File Formats
 Input Formats
 ~~~~~~~~~~~~~
 
-- **NIfTI**: ``.nii``, ``.nii.gz`` (Recommended)
-- **DICOM**: ``.dcm``
-- **MetaImage**: ``.mhd``, ``.raw``
+- **NIfTI**: ``.nii``, ``.nii.gz``
+- **DICOM**: ``.dcm``, files without extension, or a series folder
+- **Analyze 7.5**: ``.hdr`` + ``.img``
+- **ECAT7**: ``.v`` (one frame at a time, ``--frame``)
+- **RAW**: ``.raw``, ``.bin`` with ``--raw-shape``, ``--raw-dtype`` and ``--spacing``
+
+See :doc:`../guides/input_formats`. Any format can be loaded in Python with
+``nema_quant.readers.load_image``.
 
 Output Formats
 ~~~~~~~~~~~~~~
