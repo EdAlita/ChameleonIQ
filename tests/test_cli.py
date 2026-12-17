@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from src.nema_quant.cli import create_parser, get_image_properties, main, setup_logging
+from src.nema_quant.cli_defaults import default_output_path
 
 
 def _create_cli_files(tmp_path: Path, input_suffix: str = ".nii"):
@@ -43,21 +44,60 @@ def test_cli_version():
     assert exc_info.value.code == 0
 
 
-def test_cli_missing_required_args():
+def test_cli_missing_required_args(monkeypatch):
     """Test CLI fails with missing required arguments."""
+    monkeypatch.delenv("CHAMELEONIQ_CONFIG", raising=False)
     parser = create_parser()
 
     # Missing all required args
     with pytest.raises(SystemExit):
         parser.parse_args([])
 
-    # Missing --output
-    with pytest.raises(SystemExit):
-        parser.parse_args(["input.nii", "--config", "config.yaml"])
-
-    # Missing --config
+    # Missing --config (and no user-defined default)
     with pytest.raises(SystemExit):
         parser.parse_args(["input.nii", "--output", "output.txt"])
+
+    # --output is optional
+    args = parser.parse_args(["input.nii", "--config", "config.yaml"])
+    assert args.output is None
+
+
+def test_cli_config_default_from_env(monkeypatch):
+    """A user-defined $CHAMELEONIQ_CONFIG satisfies --config; the flag wins."""
+    monkeypatch.setenv("CHAMELEONIQ_CONFIG", "mine.yaml")
+
+    args = create_parser().parse_args(["input.nii"])
+    assert args.config == "mine.yaml"
+
+    args = create_parser().parse_args(["input.nii", "-c", "other.yaml"])
+    assert args.config == "other.yaml"
+
+
+@pytest.mark.parametrize(
+    "input_image, run_name",
+    [
+        ("scans/phantom.nii", "phantom_results"),
+        ("scans/phantom.nii.gz", "phantom_results"),
+        ("scans/phantom.v", "phantom_results"),
+        ("scans/dicom_series/", "dicom_series_results"),
+    ],
+)
+def test_default_output_path(tmp_path, monkeypatch, input_image, run_name):
+    monkeypatch.chdir(tmp_path)
+    assert default_output_path(input_image) == (tmp_path / run_name / f"{run_name}.txt")
+
+
+@patch("src.nema_quant.cli.run_analysis", return_value=0)
+def test_cli_main_only_input_image(mock_run, tmp_path, monkeypatch):
+    """Quickstart: only input_image (config from the user's env default)."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CHAMELEONIQ_CONFIG", str(tmp_path / "config.yaml"))
+
+    assert main(["input.nii"]) == 0
+
+    args = mock_run.call_args.args[0]
+    assert args.config == str(tmp_path / "config.yaml")
+    assert Path(args.output) == tmp_path / "input_results" / "input_results.txt"
 
 
 def test_cli_parser_basic_args():

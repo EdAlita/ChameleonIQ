@@ -30,8 +30,11 @@ from nema_quant.analysis import (
     calculate_nema_metrics_nu4_2008,
     calculate_weighted_cbr_from,
 )
+from nema_quant.cli_defaults import add_output_and_config_arguments, fill_default_output
 from nema_quant.io import load_nii_image
 from nema_quant.phantom import NemaPhantom
+from nema_quant.readers.base import spacing_from_affine
+from nema_quant.readers.cli_support import add_reader_arguments, load_volume
 
 from .reporting import (
     generate_boxplot_with_mean_std,
@@ -75,30 +78,31 @@ def create_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
     Examples:
-    # Basic analysis
+    # Quickstart: only the folder and its config. Results go to
+    # ./input_dir_results/input_dir_results.txt
+    chameleoniq_quant_iter input_dir/ --config custom_config.yaml
+
+    # Same, with your own default config set once in the environment
+    export CHAMELEONIQ_CONFIG=~/configs/my_scanner.yaml
+    chameleoniq_quant_iter input_dir/
+
+    # Choose where the results are written
     chameleoniq_quant_iter input_dir/ --config custom_config.yaml --output results.txt
+
+    # input_dir/ may mix NIfTI, Analyze (.hdr/.img), ECAT (.v) and DICOM files, and
+    # DICOM series subfolders (e.g. input_dir/frame01/, input_dir/frame02/).
+    # RAW files are included only when --raw-shape is given.
     """,
     )
 
     parser.add_argument(
-        "input_path", type=str, help="Path for the input of the files iterations"
+        "input_path",
+        type=str,
+        help="Folder with one image per iteration (any supported format, or one DICOM "
+        "series subfolder per iteration)",
     )
 
-    parser.add_argument(
-        "--output",
-        "-o",
-        type=str,
-        required=True,
-        help="Path to output file for results",
-    )
-
-    parser.add_argument(
-        "--config",
-        "-c",
-        type=str,
-        required=True,
-        help="Path to custom YAML configuration file. Check defaults/config.yaml for reference or in HOW IT WORKS section from Documentation.",
-    )
+    add_output_and_config_arguments(parser)
 
     parser.add_argument(
         "--standard",
@@ -139,6 +143,8 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {version('ChameleonIQ')}"
     )
+
+    add_reader_arguments(parser)
 
     return parser
 
@@ -189,7 +195,7 @@ def setup_logging(log_level: int = 20, output_path: Optional[str] = None) -> Non
                     "Number of ROIs defined:",
                     "Background offsets:",
                     "File pattern:",
-                    "Number of .nii files found:",
+                    "Number of image files found:",
                     "Processing file:",
                     "Average of Accuracy Corrections:",
                     "Weighted CBR:",
@@ -233,11 +239,9 @@ def get_image_properties(
         voxel_spacing = spacing_override
         logging.debug(f" Using provided voxel spacing: {voxel_spacing} mm")
     elif affine is not None:
-        voxel_spacing = (
-            float(np.abs(affine[0, 0])),
-            float(np.abs(affine[1, 1])),
-            float(np.abs(affine[2, 2])),
-        )
+        # Column norms: equal to abs(diagonal) for axis-aligned images, and
+        # still the true voxel size for oblique ones.
+        voxel_spacing = spacing_from_affine(affine)
         logging.debug(f" Extracted voxel spacing from image: {voxel_spacing} mm")
     else:
         # Default spacing
@@ -289,16 +293,78 @@ def get_nii_iterations(folder_path: Path, pattern: str) -> List[Dict[str, Any]]:
     return sorted(results, key=lambda x: x["iteration"])
 
 
+def get_image_iterations(
+    folder_path: Path, pattern: str, include_raw: bool = False
+) -> List[Dict[str, Any]]:
+    r"""
+    Find image files of any supported format and extract their iteration numbers.
+
+    Like :func:`get_nii_iterations`, but matches every supported single-file
+    format (``.nii``, ``.nii.gz``, ``.hdr``/``.img``, ``.v``, ``.dcm``, DICOM
+    files without extension) and subfolders that contain a DICOM series. The
+    regular expression is applied to the file or folder name. An Analyze pair
+    is counted once (via its ``.hdr``). RAW files (``.raw``, ``.bin``) are only
+    included when ``include_raw`` is True, because they need ``--raw-*`` options.
+
+    Parameters
+    ----------
+    folder_path : pathlib.Path
+        Directory to scan (not recursive beyond DICOM series subfolders).
+    pattern : str
+        Regular expression with one capturing group for the iteration number.
+    include_raw : bool, optional
+        Also match ``.raw``/``.bin`` files. Default is False.
+
+    Returns
+    -------
+    list of dict
+        ``{"path": str, "iteration": int}`` entries sorted by iteration.
+    """
+    from nema_quant.readers import UnsupportedFormatError, detect_format
+
+    iter_pattern = re.compile(pattern, re.IGNORECASE)
+    folder_path = Path(folder_path)
+    results: List[Dict[str, Any]] = []
+    for entry in sorted(folder_path.iterdir()):
+        match = iter_pattern.search(entry.name)
+        if not match:
+            continue
+        lower = entry.name.lower()
+        if entry.is_file() and lower.endswith(".img"):
+            if entry.with_suffix(".hdr").exists() or entry.with_suffix(".HDR").exists():
+                continue  # counted through its .hdr
+        try:
+            fmt = detect_format(entry)
+        except (UnsupportedFormatError, FileNotFoundError):
+            continue
+        if fmt == "raw" and not include_raw:
+            logging.debug(" Skipping RAW file without --raw-shape: %s", entry.name)
+            continue
+        results.append({"path": str(entry), "iteration": int(match.group(1))})
+
+    seen: Dict[int, str] = {}
+    for item in results:
+        if item["iteration"] in seen:
+            logging.warning(
+                " Iteration %d matches more than one input (%s, %s)",
+                item["iteration"],
+                Path(seen[item["iteration"]]).name,
+                Path(item["path"]).name,
+            )
+        seen[item["iteration"]] = item["path"]
+    return sorted(results, key=lambda x: x["iteration"])
+
+
 def process_single_iteration(
     iteration_info: Dict[str, Any], cfg, args: argparse.Namespace
 ) -> Tuple[Optional[Any], Optional[Any], Optional[Any], Optional[str]]:
-    """Process a single NIfTI iteration and return results based on standard."""
+    """Process a single iteration image and return results based on standard."""
     iteration_num = iteration_info["iteration"]
     file_path = Path(iteration_info["path"])
     _log_kv("Processing file", file_path.name)
 
     try:
-        image_data, affine = load_nii_image(file_path, return_affine=True)
+        image_data, affine = load_volume(file_path, args, load_nii_image)
 
         image_dims, voxel_spacing = get_image_properties(
             image_data, affine, args.spacing
@@ -383,17 +449,19 @@ def run_analysis(args: argparse.Namespace) -> int:
 
         pattern = cfg.FILE.USER_PATTERN
         _log_kv("File pattern", pattern)
-        nii_iterations = get_nii_iterations(input_path, pattern)
+        nii_iterations = get_image_iterations(
+            input_path,
+            pattern,
+            include_raw=getattr(args, "raw_shape", None) is not None,
+        )
 
         if not nii_iterations:
-            error_msg = (
-                f" No .nii files found matching pattern '{pattern}' in {input_path}"
-            )
+            error_msg = f" No supported image files found matching pattern '{pattern}' in {input_path}"
             logging.error(error_msg)
             print(f"ERROR: {error_msg}")
             return 1
 
-        _log_kv("Number of .nii files found", len(nii_iterations))
+        _log_kv("Number of image files found", len(nii_iterations))
 
         all_results = []
         all_lung_results: Dict[int, Dict[int, float]] = {}
@@ -752,10 +820,11 @@ def run_analysis(args: argparse.Namespace) -> int:
         return 1
 
 
-def main() -> int:
+def main(cli_args: Optional[List[str]] = None) -> int:
     """Main entry point for the CLI."""
     parser = create_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(cli_args)
+    fill_default_output(args, "input_path")
     return run_analysis(args)
 
 

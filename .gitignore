@@ -77,3 +77,6 @@ Thumbs.db
 
 # Include local gitignore
 .gitignore.local
+
+# Generated validation reports (tests/readers/visual_report.py)
+reports/

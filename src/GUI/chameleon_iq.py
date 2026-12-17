@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QListView,
@@ -32,11 +33,65 @@ if "cv2" in sys.modules:
 
     cv2.ocl.setUseOpenCL(False)
 
+#: File dialog filter for image inputs (DICOM files may have no extension).
+IMAGE_FILE_FILTER = (
+    "Medical images (*.nii *.nii.gz *.dcm *.ima *.hdr *.img *.v *.raw *.bin);;"
+    "All files (*)"
+)
+
+INPUT_FORMAT_GROUP = "Input Format Options (DICOM / ECAT / RAW)"
+
+#: Options shared by the tools that read images (see nema_quant.readers).
+READER_ARGS: List[Dict[str, Any]] = [
+    {
+        "name": "--frame",
+        "type": "text",
+        "group": INPUT_FORMAT_GROUP,
+        "help": "Frame index for dynamic (4D) inputs; default 0",
+    },
+    {
+        "name": "--spacing",
+        "type": "text",
+        "nargs": 3,
+        "group": INPUT_FORMAT_GROUP,
+        "help": "Voxel spacing in mm: X Y Z (overrides the image; required for RAW)",
+    },
+    {
+        "name": "--raw-shape",
+        "type": "text",
+        "nargs": 3,
+        "group": INPUT_FORMAT_GROUP,
+        "help": "RAW volume shape: Z Y X",
+    },
+    {
+        "name": "--raw-dtype",
+        "type": "choice",
+        "choices": ["", "float32", "float64", "int16", "uint16", "int32", "uint8"],
+        "default": "",
+        "group": INPUT_FORMAT_GROUP,
+        "help": "RAW voxel data type",
+    },
+    {
+        "name": "--raw-byteorder",
+        "type": "choice",
+        "choices": ["", "little", "big"],
+        "default": "",
+        "group": INPUT_FORMAT_GROUP,
+        "help": "RAW byte order (default little)",
+    },
+    {
+        "name": "--raw-offset",
+        "type": "text",
+        "group": INPUT_FORMAT_GROUP,
+        "help": "Bytes to skip at the start of a RAW file",
+    },
+]
+
 COMMANDS: Dict[str, Dict[str, Any]] = {
     "Single Quant": {
         "exe": "chameleoniq_quant",
         "args": [
-            {"name": "input_image", "type": "file", "required": True},
+            {"name": "input_image", "type": "image", "required": True},
             {"name": "--output", "type": "save", "required": True},
             {"name": "--config", "type": "file", "required": True},
             {
@@ -48,19 +103,20 @@ COMMANDS: Dict[str, Dict[str, Any]] = {
             },
             {"name": "--save-visualizations", "type": "flag"},
             {"name": "--advanced-metrics", "type": "flag", "enables": "--gt-image"},
-            {"name": "--gt-image", "type": "file", "requires": "--advanced-metrics"},
+            {"name": "--gt-image", "type": "image", "requires": "--advanced-metrics"},
             {
                 "name": "--log_level",
                 "type": "choice",
                 "choices": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
                 "default": "INFO",
             },
+            *READER_ARGS,
         ],
     },
     "Quant Iterations": {
-        "exe": "nema_quant_iter",
+        "exe": "chameleoniq_quant_iter",
         "args": [
-            {"name": "input_path", "type": "file", "required": True},
+            {"name": "input_path", "type": "folder", "required": True},
             {"name": "--output", "type": "save", "required": True},
             {"name": "--config", "type": "file", "required": True},
             {
@@ -78,6 +134,7 @@ COMMANDS: Dict[str, Dict[str, Any]] = {
                 "default": "INFO",
             },
             {"name": "--verbose", "type": "flag", "default": True},
+            *READER_ARGS,
         ],
     },
     "Merge": {
@@ -440,8 +497,15 @@ class CommandLauncher(QWidget):
 
         self.widgets.clear()
 
-    def browse_file(self, line_edit: QLineEdit, is_save: bool, title: str) -> None:
-        """Open file dialog and set the selected path in line_edit"""
+    def browse_file(
+        self,
+        line_edit: QLineEdit,
+        is_save: bool,
+        title: str,
+        file_filter: str = "",
+        folder: bool = False,
+    ) -> None:
+        """Open a file (or folder) dialog and set the selected path in line_edit"""
 
         # Defer dialog opening to allow the GUI to fully render
         def open_dialog() -> None:
@@ -449,10 +513,12 @@ class CommandLauncher(QWidget):
             for _ in range(10):
                 QApplication.processEvents()
 
-            if is_save:
+            if folder:
+                file_path = QFileDialog.getExistingDirectory(self, title)
+            elif is_save:
                 file_path = QFileDialog.getSaveFileName(self, title)[0]
             else:
-                file_path = QFileDialog.getOpenFileName(self, title)[0]
+                file_path = QFileDialog.getOpenFileName(self, title, "", file_filter)[0]
             if file_path:
                 line_edit.setText(file_path)
 
@@ -460,12 +526,17 @@ class CommandLauncher(QWidget):
         QTimer.singleShot(50, open_dialog)
 
     def make_browse_handler(
-        self, line_edit: QLineEdit, is_save: bool, title: str
+        self,
+        line_edit: QLineEdit,
+        is_save: bool,
+        title: str,
+        file_filter: str = "",
+        folder: bool = False,
     ) -> Callable[[bool], None]:
         """Return a slot for Browse button clicks."""
 
         def handler(_checked: bool = False) -> None:
-            self.browse_file(line_edit, is_save, title)
+            self.browse_file(line_edit, is_save, title, file_filter, folder)
 
         return handler
 
@@ -487,16 +558,30 @@ class CommandLauncher(QWidget):
         optional_layout.setContentsMargins(10, 10, 10, 10)
         optional_group.setLayout(optional_layout)
 
-        required_row = 0
-        optional_row = 0
+        rows: Dict[str, int] = {"required": 0, "optional": 0}
+        layouts: Dict[str, QGridLayout] = {
+            "required": required_layout,
+            "optional": optional_layout,
+        }
+        extra_groups: List[QGroupBox] = []
 
         for arg in cmd_args:
             if not isinstance(arg, dict):
                 continue
             name = arg["name"]
             is_required = arg.get("required", False)
-            target_layout = required_layout if is_required else optional_layout
-            target_row = required_row if is_required else optional_row
+            group_key = "required" if is_required else arg.get("group", "optional")
+            if group_key not in layouts:
+                box = QGroupBox(group_key)
+                grid = QGridLayout()
+                grid.setSpacing(10)
+                grid.setContentsMargins(10, 10, 10, 10)
+                box.setLayout(grid)
+                layouts[group_key] = grid
+                rows[group_key] = 0
+                extra_groups.append(box)
+            target_layout = layouts[group_key]
+            target_row = rows[group_key]
 
             if arg["type"] == "flag":
                 w = QCheckBox(name)
@@ -508,9 +593,49 @@ class CommandLauncher(QWidget):
             else:
                 label = QLabel(name)
                 label.setMinimumWidth(120)
+                if arg.get("help"):
+                    label.setToolTip(arg["help"])
                 target_layout.addWidget(label, target_row, 0)
 
-                if arg["type"] in ("file", "save"):
+                if arg["type"] in ("image", "folder"):
+                    le = QLineEdit()
+                    le.setPlaceholderText(
+                        "Select input folder..."
+                        if arg["type"] == "folder"
+                        else "Select image file or DICOM folder..."
+                    )
+                    le.setMinimumWidth(250)
+                    buttons = QWidget()
+                    button_row = QHBoxLayout(buttons)
+                    button_row.setContentsMargins(0, 0, 0, 0)
+                    choices = [("Folder", True)]
+                    if arg["type"] == "image":
+                        choices.insert(0, ("File", False))
+                    for text, is_folder in choices:
+                        btn = QPushButton(text)
+                        btn.setObjectName("browseBtn")
+                        btn.setMaximumWidth(80)
+                        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                        btn.setToolTip(
+                            "Choose a folder (DICOM series)"
+                            if is_folder
+                            else "Choose an image file"
+                        )
+                        btn.clicked.connect(
+                            self.make_browse_handler(
+                                le,
+                                False,
+                                title=name,
+                                file_filter=IMAGE_FILE_FILTER,
+                                folder=is_folder,
+                            )
+                        )
+                        button_row.addWidget(btn)
+                    target_layout.addWidget(le, target_row, 1)
+                    target_layout.addWidget(buttons, target_row, 2)
+                    self.widgets[name] = le
+
+                elif arg["type"] in ("file", "save"):
                     le = QLineEdit()
                     le.setPlaceholderText(
                         f"Select {'output' if arg['type'] == 'save' else 'input'} file..."
@@ -538,25 +663,26 @@ class CommandLauncher(QWidget):
 
                 else:
                     le = QLineEdit(str(arg.get("default", "")))
-                    le.setPlaceholderText(f"Enter {name.lstrip('-')}...")
+                    placeholder = arg.get("help") or f"Enter {name.lstrip('-')}..."
+                    le.setPlaceholderText(placeholder)
                     le.setMinimumWidth(250)
                     target_layout.addWidget(le, target_row, 1)
                     self.widgets[name] = le
 
-            if is_required:
-                required_row += 1
-            else:
-                optional_row += 1
+            rows[group_key] += 1
 
         # Add groups to form layout
-        if required_row > 0:
+        if rows["required"] > 0:
             self.form_layout.addWidget(required_group)
-        if optional_row > 0:
+        if rows["optional"] > 0:
             self.form_layout.addWidget(optional_group)
+        for box in extra_groups:
+            self.form_layout.addWidget(box)
 
         self.form_layout.addStretch()
 
-    def run_command(self):
+    def build_command(self) -> List[str]:
+        """Assemble the command line from the current form values."""
         cmd_def: Dict[str, Any] = COMMANDS[self.command_box.currentText()]
         cmd: List[str] = [str(cmd_def["exe"])]
         positional_args: List[str] = []
@@ -579,19 +705,25 @@ class CommandLauncher(QWidget):
             elif arg["type"] == "flag":
                 if isinstance(w, QCheckBox) and w.isChecked():
                     cmd.append(name)
-            # ComboBox (choice)
+            # ComboBox (choice); an empty choice means "not set"
             elif isinstance(w, QComboBox):
-                cmd += [name, str(w.currentText())]
+                if w.currentText():
+                    cmd += [name, str(w.currentText())]
             # Regular arguments with -- prefix
             else:
                 if hasattr(w, "text"):
-                    value = w.text()
-                    if value:
+                    value = w.text().strip()
+                    if value and arg.get("nargs"):
+                        cmd += [name, *value.replace(",", " ").split()]
+                    elif value:
                         cmd += [name, str(value)]
 
         # Add positional arguments at the end
         cmd.extend(positional_args)
+        return cmd
 
+    def run_command(self):
+        cmd = self.build_command()
         self.close()
         subprocess.run(cmd)
 

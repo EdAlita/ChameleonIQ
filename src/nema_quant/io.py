@@ -18,6 +18,8 @@ import SimpleITK as sitk  # noqa: E402
 from matplotlib.patches import Circle, Patch  # noqa: E402
 
 from nema_quant import utils  # noqa: E402
+from nema_quant.readers.base import build_affine  # noqa: E402
+from nema_quant.readers.nifti import read_sitk_image  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -63,13 +65,7 @@ def load_nii_image(
         raise FileNotFoundError(f"The file was not found at: {filepath}")
 
     try:
-        sitk_image = sitk.ReadImage(str(filepath))
-        ori = sitk.DICOMOrientImageFilter_GetOrientationFromDirectionCosines(
-            sitk_image.GetDirection()
-        )
-
-        logger.debug("Orientation: %s", ori)
-        logger.debug("Direction Cosines: %s", sitk_image.GetDirection())
+        sitk_image = read_sitk_image(filepath)
         image_data = sitk.GetArrayFromImage(sitk_image)
 
         image_data = image_data.astype(np.float32)
@@ -98,12 +94,9 @@ def load_nii_image(
         )
 
         if return_affine:
-            origin = sitk_image.GetOrigin()
-            direction = sitk_image.GetDirection()
-            affine = np.eye(4)
-            direction_matrix = np.array(direction).reshape(3, 3)
-            affine[:3, :3] = direction_matrix * np.array(spacing)
-            affine[:3, 3] = origin
+            affine = build_affine(
+                spacing, sitk_image.GetOrigin(), sitk_image.GetDirection()
+            )
             logger.debug("Affine matrix computed from NIfTI metadata")
 
             return image_data, affine

@@ -25,8 +25,11 @@ from rich.logging import RichHandler
 
 from config.defaults import get_cfg_defaults
 
+from .cli_defaults import add_output_and_config_arguments, fill_default_output
 from .phantom import NemaPhantom
 from .plot_pool import PlotPool, default_jobs
+from .readers.base import spacing_from_affine
+from .readers.cli_support import add_reader_arguments, check_input, load_volume
 
 if TYPE_CHECKING:
     from .analysis import calculate_nema_metrics, calculate_nema_metrics_nu4_2008
@@ -129,8 +132,24 @@ def create_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
     Examples:
-    # Basic analysis
+    # Quickstart: only the image and its config. Results go to
+    # ./input_results/input_results.txt (plus .pdf, csv/ and png/ next to it)
+    chameleoniq_quant input.nii --config custom_config.yaml
+
+    # Same, with your own default config set once in the environment
+    export CHAMELEONIQ_CONFIG=~/configs/my_scanner.yaml
+    chameleoniq_quant input.nii
+
+    # Choose where the results are written
     chameleoniq_quant input.nii --config custom_config.yaml --output results.txt
+
+    # DICOM series folder, or frame 3 of a dynamic ECAT file
+    chameleoniq_quant dicom_folder/ --config custom_config.yaml --output results.txt
+    chameleoniq_quant scan.v --frame 3 --config custom_config.yaml --output results.txt
+
+    # Headerless RAW volume
+    chameleoniq_quant scan.raw --raw-shape 47 128 128 --raw-dtype float32 \\
+        --spacing 2.0 2.0 3.27 --config custom_config.yaml --output results.txt
 
     # Print all configurable options and their default values
     chameleoniq_quant --show-config
@@ -140,24 +159,13 @@ def create_parser() -> argparse.ArgumentParser:
 
     # Required arguments
     parser.add_argument(
-        "input_image", type=str, help="Path to input NIfTI image file (.nii or .nii.gz)"
+        "input_image",
+        type=str,
+        help="Path to the input image: NIfTI (.nii, .nii.gz), DICOM file or series "
+        "folder, Analyze (.hdr/.img), ECAT7 (.v) or RAW (.raw/.bin with --raw-* options)",
     )
 
-    parser.add_argument(
-        "--output",
-        "-o",
-        type=str,
-        required=True,
-        help="Path to output file for results",
-    )
-
-    parser.add_argument(
-        "--config",
-        "-c",
-        type=str,
-        required=True,
-        help="Path to custom YAML configuration file. Check defaults/config.yaml for reference or in HOW IT WORKS section from Documentation.",
-    )
+    add_output_and_config_arguments(parser)
 
     parser.add_argument(
         "--standard",
@@ -194,7 +202,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--gt-image",
         type=str,
-        help="Path to ground truth NIfTI image file for advanced metrics",
+        help="Path to ground truth image (any supported format) for advanced metrics",
     )
 
     parser.add_argument(
@@ -236,10 +244,12 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--att-map",
         type=str,
-        help="Path to attenuation map NIfTI image file (.nii or .nii.gz)",
+        help="Path to attenuation map image (any supported format)",
         default=None,
         required=False,
     )
+
+    add_reader_arguments(parser)
 
     return parser
 
@@ -283,7 +293,7 @@ def setup_logging(log_level: int = 20, output_path: Optional[str] = None) -> Non
                     "Spillover Ratios:",
                     "Tool:",
                     "Uniformity Results:",
-                    "RC Results:" "Loading NIfTI image:",
+                    "Loading image:",
                     "Phantom initialized with:",
                     "Using Ratio from config:",
                     "Average of Accuracy Corrections:",
@@ -327,11 +337,9 @@ def get_image_properties(
         voxel_spacing = spacing_override
         logging.info(f"Using provided voxel spacing: {voxel_spacing} mm")
     elif affine is not None:
-        voxel_spacing = (
-            float(np.abs(affine[0, 0])),
-            float(np.abs(affine[1, 1])),
-            float(np.abs(affine[2, 2])),
-        )
+        # Column norms: equal to abs(diagonal) for axis-aligned images, and
+        # still the true voxel size for oblique ones.
+        voxel_spacing = spacing_from_affine(affine)
         logging.debug(f"Extracted voxel spacing from image: {voxel_spacing} mm")
     else:
         # Default spacing
@@ -368,10 +376,9 @@ def run_analysis(args: argparse.Namespace) -> int:
             print(f"ERROR: {error_msg}")
             return 1
 
-        if not input_path.suffix.lower() in [".nii", ".gz"]:
-            error_msg = (
-                f"Input file must be a NIfTI file (.nii or .nii.gz): {args.input_image}"
-            )
+        input_error = check_input(input_path, "Input image file")
+        if input_error:
+            error_msg = input_error
             logging.error(error_msg)
             print(f"ERROR: {error_msg}")
             return 1
@@ -394,11 +401,12 @@ def run_analysis(args: argparse.Namespace) -> int:
         _load_heavy_imports()
 
         _log_section("Load")
-        _log_kv("Loading NIfTI image", input_path.name)
+        _log_kv("Loading image", input_path.name)
         try:
-            image_data, affine = load_nii_image(
+            image_data, affine = load_volume(
                 input_path,
-                return_affine=True,
+                args,
+                load_nii_image,
                 inverse_axes=cfg.ROIS.INVERSE_AXES,
                 outliner=args.outliner,
             )
@@ -419,14 +427,16 @@ def run_analysis(args: argparse.Namespace) -> int:
                 logging.error(error_msg)
                 print(f"ERROR: {error_msg}")
                 return 1
-            if not att_map_path.suffix.lower() in [".nii", ".gz"]:
-                error_msg = f"Attenuation map file must be a NIfTI file (.nii or .nii.gz): {args.att_map}"
+            att_error = check_input(att_map_path, "Attenuation map file")
+            if att_error:
+                error_msg = att_error
                 logging.error(error_msg)
                 print(f"ERROR: {error_msg}")
                 return 1
-            att_map_data, att_map_affine = load_nii_image(
+            att_map_data, att_map_affine = load_volume(
                 att_map_path,
-                return_affine=True,
+                args,
+                load_nii_image,
                 inverse_axes=cfg.ROIS.INVERSE_AXES,
                 outliner=args.outliner,
             )
@@ -697,7 +707,7 @@ def run_analysis(args: argparse.Namespace) -> int:
 
             try:
                 logging.info("Loading ground truth image...")
-                gt_data, _ = load_nii_image(gt_path, return_affine=True)
+                gt_data, _ = load_volume(gt_path, args, load_nii_image)
                 logging.info("Ground truth image loaded successfully")
             except Exception as e:
                 logging.error(f"Failed to load ground truth image: {e}")
@@ -777,14 +787,16 @@ def main(cli_args: Optional[list[str]] = None) -> int:
     """Main entry point for the CLI."""
     args_list = list(cli_args) if cli_args is not None else sys.argv[1:]
 
-    # Handled before the parser's required arguments (input_image, --output,
-    # --config) are enforced, so `--show-config` can be used on its own.
+    # Handled before the parser's required arguments (input_image and, unless
+    # $CHAMELEONIQ_CONFIG is set, --config) are enforced, so `--show-config`
+    # can be used on its own.
     if "--show-config" in args_list:
         print(get_cfg_defaults().dump())
         return 0
 
     parser = create_parser()
     args = parser.parse_args(args_list)
+    fill_default_output(args, "input_image")
     return run_analysis(args)
 
 

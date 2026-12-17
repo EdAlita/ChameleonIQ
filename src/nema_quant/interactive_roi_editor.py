@@ -25,6 +25,8 @@ from scipy.ndimage import label as ndimage_label
 from config.defaults import get_cfg_defaults
 from nema_quant.analysis import create_cylindrical_mask
 from nema_quant.io import load_nii_image
+from nema_quant.readers.base import spacing_from_affine
+from nema_quant.readers.cli_support import add_reader_arguments, load_volume
 from nema_quant.utils import find_phantom_center_robust
 
 logging.basicConfig(level=logging.INFO)
@@ -2923,7 +2925,10 @@ def main() -> None:
         help="NEMA standard to edit (default: NU_2_2018)",
     )
     parser.add_argument(
-        "input_image", type=str, help="Path to input NIfTI image (.nii or .nii.gz)"
+        "input_image",
+        type=str,
+        help="Path to input image: NIfTI, DICOM file or series folder, Analyze "
+        "(.hdr/.img), ECAT7 (.v) or RAW (.raw/.bin with --raw-* options)",
     )
     parser.add_argument(
         "--slice",
@@ -2941,7 +2946,7 @@ def main() -> None:
         "--spacing",
         type=float,
         default=None,
-        help="Pixel spacing in mm used to size ROIs (default: from NIfTI or 2.0644)",
+        help="Pixel spacing in mm used to size ROIs (default: from the image or 2.0644)",
     )
     parser.add_argument(
         "--center-method",
@@ -2969,6 +2974,8 @@ def main() -> None:
         help="Angle in degrees to rotate the background ROIs around the 37mm sphere",
     )
 
+    add_reader_arguments(parser, raw_spacing=True)
+
     args = parser.parse_args()
 
     # Load image
@@ -2979,8 +2986,8 @@ def main() -> None:
         logger.error(f"Image file not found: {image_path}")
         return
 
-    image_array_3d, affine = load_nii_image(
-        filepath=image_path, return_affine=True, inverse_axes=args.inverse_orientation
+    image_array_3d, affine = load_volume(
+        image_path, args, load_nii_image, inverse_axes=args.inverse_orientation
     )
 
     if args.standard == "NU_4_2008":
@@ -2992,11 +2999,7 @@ def main() -> None:
         cfg = get_cfg_defaults()
         spacing_override = None
         if affine is not None:
-            voxel_spacing = (
-                float(np.abs(affine[0, 0])),
-                float(np.abs(affine[1, 1])),
-                float(np.abs(affine[2, 2])),
-            )
+            voxel_spacing = spacing_from_affine(affine)
             spacing_override = voxel_spacing[0]
             if not np.isclose(voxel_spacing[0], voxel_spacing[1]) or not np.isclose(
                 voxel_spacing[0], voxel_spacing[2]
